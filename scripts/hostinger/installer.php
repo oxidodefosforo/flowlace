@@ -3,7 +3,10 @@
    Two ways to use it:
    A) package mode: __ZIP__/__CFG__/__PUBLIC__/__PRIVATE__ placeholders replaced, run once next to the uploaded zip;
    B) directory mode (the "web-dist" branch, cloned with git):  php install.php <public_dir> <private_dir>
-      — the package is the folder this file is in (public_html/ + flowlace_private/); config.php must already exist.
+      — the package is the folder this file is in (public_html/ + flowlace_private/); config.php must already exist;
+   C) site mode:  php install.php <site> [<key>]  — reads sites/<site>.json (target folders, not secret). On the first
+      install config.php is decrypted from sites/<site>.config.enc with <key> (AES-256-GCM; the key never goes in git).
+      Short enough for a temporary hPanel cron job (255 characters) when there is no SSH.
    Upload next to it (same folder, inside public_html): the package zip and, for a first install only, a config file.
    Run it ONCE from the command line, e.g. a temporary hPanel cron job:  php /path/to/this-file.php
    It: extracts the package; copies the public files into PUBLIC_DIR and the private code into PRIVATE_DIR (outside
@@ -12,11 +15,20 @@
    the temporary config and itself. Re-running it later with a newer zip updates the code without touching data. */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 
-$dirMode = isset($argv[2]);
+$site = isset($argv[1]) && preg_match('/^[a-z0-9_-]+$/', $argv[1]) && is_file(__DIR__ . "/sites/{$argv[1]}.json") ? $argv[1] : null;
+$dirMode = $site !== null || isset($argv[2]);
+$siteCfg = $site ? json_decode((string)file_get_contents(__DIR__ . "/sites/$site.json"), true) : null;
 define('ZIP', $dirMode ? '' : __DIR__ . '/__ZIP__');
 define('CFG_TMP', $dirMode ? '' : __DIR__ . '/__CFG__');
-define('PUBLIC_DIR', $dirMode ? rtrim($argv[1], '/') : '__PUBLIC__');
-define('PRIVATE_DIR', $dirMode ? rtrim($argv[2], '/') : '__PRIVATE__');
+define('PUBLIC_DIR', $site ? rtrim($siteCfg['public'], '/') : ($dirMode ? rtrim($argv[1], '/') : '__PUBLIC__'));
+define('PRIVATE_DIR', $site ? rtrim($siteCfg['private'], '/') : ($dirMode ? rtrim($argv[2], '/') : '__PRIVATE__'));
+function decrypt_config(string $file, string $key): string {
+    $raw = base64_decode((string)file_get_contents($file), true);
+    if ($raw === false || strlen($raw) < 29) throw new RuntimeException('encrypted config is damaged');
+    $out = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', hash('sha256', $key, true), OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16));
+    if ($out === false) throw new RuntimeException('wrong key for the encrypted config');
+    return $out;
+}
 
 function say($s) { echo '[' . gmdate('H:i:s') . '] ' . $s . "\n"; }
 function rcopy($src, $dst, $skip = []) {
@@ -49,6 +61,10 @@ try {
     if (!is_dir(PRIVATE_DIR . '/storage')) mkdir(PRIVATE_DIR . '/storage', 0750, true);
     copy("$tmp/flowlace_private/storage/.htaccess", PRIVATE_DIR . '/storage/.htaccess');
     if (is_file(PRIVATE_DIR . '/config.php')) { say('config.php already exists: kept as it is'); if (CFG_TMP && is_file(CFG_TMP)) unlink(CFG_TMP); }
+    elseif ($site && isset($argv[2]) && is_file(__DIR__ . "/sites/$site.config.enc")) {
+        file_put_contents(PRIVATE_DIR . '/config.php', decrypt_config(__DIR__ . "/sites/$site.config.enc", $argv[2]));
+        chmod(PRIVATE_DIR . '/config.php', 0600); say('config.php decrypted and installed (600)');
+    }
     elseif (CFG_TMP && is_file(CFG_TMP)) { rename(CFG_TMP, PRIVATE_DIR . '/config.php'); chmod(PRIVATE_DIR . '/config.php', 0600); say('config.php installed (600)'); }
     else throw new RuntimeException('no config.php: upload one for the first installation');
     say('private code → ' . PRIVATE_DIR);
