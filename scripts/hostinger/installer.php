@@ -1,5 +1,9 @@
 <?php
-/* Flowlace Web — one-shot installer/updater for shared hosting without SSH.
+/* Flowlace Web — installer/updater for shared hosting without SSH.
+   Two ways to use it:
+   A) package mode: __ZIP__/__CFG__/__PUBLIC__/__PRIVATE__ placeholders replaced, run once next to the uploaded zip;
+   B) directory mode (the "web-dist" branch, cloned with git):  php install.php <public_dir> <private_dir>
+      — the package is the folder this file is in (public_html/ + flowlace_private/); config.php must already exist.
    Upload next to it (same folder, inside public_html): the package zip and, for a first install only, a config file.
    Run it ONCE from the command line, e.g. a temporary hPanel cron job:  php /path/to/this-file.php
    It: extracts the package; copies the public files into PUBLIC_DIR and the private code into PRIVATE_DIR (outside
@@ -8,10 +12,11 @@
    the temporary config and itself. Re-running it later with a newer zip updates the code without touching data. */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 
-const ZIP = __DIR__ . '/__ZIP__';
-const CFG_TMP = __DIR__ . '/__CFG__';
-const PUBLIC_DIR = '__PUBLIC__';
-const PRIVATE_DIR = '__PRIVATE__';
+$dirMode = isset($argv[2]);
+define('ZIP', $dirMode ? '' : __DIR__ . '/__ZIP__');
+define('CFG_TMP', $dirMode ? '' : __DIR__ . '/__CFG__');
+define('PUBLIC_DIR', $dirMode ? rtrim($argv[1], '/') : '__PUBLIC__');
+define('PRIVATE_DIR', $dirMode ? rtrim($argv[2], '/') : '__PRIVATE__');
 
 function say($s) { echo '[' . gmdate('H:i:s') . '] ' . $s . "\n"; }
 function rcopy($src, $dst, $skip = []) {
@@ -25,14 +30,16 @@ function rcopy($src, $dst, $skip = []) {
 function rrm($p) { if (!file_exists($p)) return; if (is_dir($p) && !is_link($p)) { foreach (scandir($p) as $f) if ($f !== '.' && $f !== '..') rrm("$p/$f"); rmdir($p); } else unlink($p); }
 
 say('PHP ' . PHP_VERSION . ' — ' . (extension_loaded('pdo_mysql') ? 'pdo_mysql ok' : 'pdo_mysql MISSING'));
-if (!is_file(ZIP)) { say('Package not found: ' . ZIP . ' (already installed?)'); exit(1); }
-$tmp = PRIVATE_DIR . '.unpack-' . getmypid();
+if (!$dirMode && !is_file(ZIP)) { say('Package not found: ' . ZIP . ' (already installed?)'); exit(1); }
+$tmp = $dirMode ? __DIR__ : PRIVATE_DIR . '.unpack-' . getmypid();
 try {
-    $z = new ZipArchive();
-    if ($z->open(ZIP) !== true) throw new RuntimeException('cannot open the zip');
-    rrm($tmp); mkdir($tmp, 0750, true);
-    if (!$z->extractTo($tmp)) throw new RuntimeException('cannot extract the zip');
-    $z->close();
+    if (!$dirMode) {
+        $z = new ZipArchive();
+        if ($z->open(ZIP) !== true) throw new RuntimeException('cannot open the zip');
+        rrm($tmp); mkdir($tmp, 0750, true);
+        if (!$z->extractTo($tmp)) throw new RuntimeException('cannot extract the zip');
+        $z->close();
+    }
     if (!is_dir("$tmp/public_html") || !is_dir("$tmp/flowlace_private/src")) throw new RuntimeException('the zip is not a Flowlace Web package');
 
     // private code: replace src/bin/migrations, keep config.php and storage/
@@ -41,8 +48,8 @@ try {
     foreach (['config.example.php', 'VERSION', '.htaccess'] as $f) copy("$tmp/flowlace_private/$f", PRIVATE_DIR . "/$f");
     if (!is_dir(PRIVATE_DIR . '/storage')) mkdir(PRIVATE_DIR . '/storage', 0750, true);
     copy("$tmp/flowlace_private/storage/.htaccess", PRIVATE_DIR . '/storage/.htaccess');
-    if (is_file(PRIVATE_DIR . '/config.php')) { say('config.php already exists: kept as it is'); if (is_file(CFG_TMP)) unlink(CFG_TMP); }
-    elseif (is_file(CFG_TMP)) { rename(CFG_TMP, PRIVATE_DIR . '/config.php'); chmod(PRIVATE_DIR . '/config.php', 0600); say('config.php installed (600)'); }
+    if (is_file(PRIVATE_DIR . '/config.php')) { say('config.php already exists: kept as it is'); if (CFG_TMP && is_file(CFG_TMP)) unlink(CFG_TMP); }
+    elseif (CFG_TMP && is_file(CFG_TMP)) { rename(CFG_TMP, PRIVATE_DIR . '/config.php'); chmod(PRIVATE_DIR . '/config.php', 0600); say('config.php installed (600)'); }
     else throw new RuntimeException('no config.php: upload one for the first installation');
     say('private code → ' . PRIVATE_DIR);
 
@@ -62,9 +69,7 @@ try {
     say('Flowlace Web ' . trim((string)@file_get_contents(PRIVATE_DIR . '/VERSION')) . ' installed OK');
 } catch (Throwable $e) {
     say('FAILED: ' . $e->getMessage());
-    rrm($tmp);
+    if (!$dirMode) rrm($tmp);
     exit(1);
 }
-rrm($tmp);
-@unlink(ZIP); @unlink(__FILE__);
-say('package and installer removed');
+if (!$dirMode) { rrm($tmp); @unlink(ZIP); @unlink(__FILE__); say('package and installer removed'); }
