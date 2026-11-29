@@ -54,14 +54,14 @@ function settingsData() {
     <div class="data-actions"><button class="btn" data-dact="pw-change">Change my password</button><button class="btn ghost" data-dact="sign-out">Sign out</button></div></section>`;
 
   h += `<section class="panelbox"><h2>Export and import</h2>
-    <p class="note">The export is a JSON copy of ${isMaster() ? 'the whole workspace' : 'the projects you can see (and the shared company settings)'}, made by the server.</p>
-    <div class="data-actions"><a class="btn" href="${esc(API.exportUrl())}" download>Download JSON export</a>${isMaster() ? '<button class="btn primary" data-dact="import-json">Import a JSON export…</button>' : ''}</div>
+    <p class="note">The export is a JSON copy of ${isMaster() ? 'the whole workspace' : 'the projects you can see (and the shared company settings)'}, in the same format as Flowlace desktop, so it can be imported in either version.</p>
+    <div class="data-actions"><button class="btn" data-dact="export-json">Download JSON export</button>${isMaster() ? '<button class="btn primary" data-dact="import-json">Import a JSON export…</button>' : ''}</div>
     ${isMaster() ? '<p class="hint" style="margin-top:6px">Imports a Flowlace export (desktop or web): new records are added, nothing is deleted, and it is saved in one step. Server backups are described in the installation guide.</p>' : ''}
     <input type="file" id="imp-file" accept=".json,application/json" hidden></section>`;
 
   if (isMaster()) {
     const ex = S.projects.filter(p => p.example).length, exNoDates = S.projects.filter(p => p.example).some(p => ppOf(p.id).every(pp => !pp.start && !pp.end));
-    h += `<section class="panelbox"><h2>Example data</h2>${ex ? `<p class="note">${plural(ex, 'example project')} loaded, marked <span class="ex">Example</span>. Removing them also removes their phases, deliverables, tasks, and example people who aren’t used elsewhere.</p><div class="data-actions"><button class="btn" data-act="remove-examples">Remove example data</button>${missingExampleTasks().length ? '<button class="btn ghost" data-act="add-example-tasks">Add example tasks</button>' : ''}${exNoDates ? '<button class="btn ghost" data-act="ex-phases">Add example phase dates</button>' : ''}</div>` : `<p class="note">Example projects are only added when you ask for them, and are marked <span class="ex">Example</span> so they never mix with real data unnoticed.${company ? ' Everyone in this workspace will see them.' : ''}</p><div class="data-actions">${canAdmin() ? '<button class="btn" data-act="load-examples">Load example data</button>' : '<span class="hint">Only administrators can load example data into a Company workspace.</span>'}</div>`}</section>`;
+    h += `<section class="panelbox"><h2>Example data</h2>${ex ? `<p class="note">${plural(ex, 'example project')} loaded, marked <span class="ex">Example</span>. Removing them also removes their phases, deliverables, tasks, and example people who aren’t used elsewhere.</p><div class="data-actions"><button class="btn" data-act="remove-examples">Remove example data</button>${missingExampleTasks().length ? '<button class="btn ghost" data-act="add-example-tasks">Add example tasks</button>' : ''}${exNoDates ? '<button class="btn ghost" data-act="ex-phases">Add example phase dates</button>' : ''}</div>` : `<p class="note">Example projects are only added when you ask for them, and are marked <span class="ex">Example</span> so they never mix with real data unnoticed. Everyone in this workspace will see them.</p><div class="data-actions">${canAdmin() ? '<button class="btn" data-act="load-examples">Load example data</button>' : '<span class="hint">Only administrators can load example data into a Company workspace.</span>'}</div>`}</section>`;
   }
 
   const act = WSD.activity || [];
@@ -198,6 +198,7 @@ async function wsAct(a) {
       if (!await beforeLeaving('sign out')) return;
       await API.account.signOut(); location.replace(location.pathname); return;
     }
+    case 'export-json': exportData(); return;
     case 'import-json': { const f = document.getElementById('imp-file'); if (f) { f.value = ''; f.click(); } return; }
     case 'manual-close': closeModal(true); refreshWSD(true); return;
     case 'copy-link': { const i = document.getElementById('manual-link'); if (!i) return; i.select(); try { await navigator.clipboard.writeText(i.value); toast('Link copied'); } catch (e) { document.execCommand('copy'); toast('Link copied'); } return; }
@@ -283,6 +284,16 @@ document.addEventListener('change', e => {
 const IMP = { replace: false };
 /* the hidden creation number (seq) is renumbered by the workspace when two records share it: not a real difference */
 function sameButSeq(j, it) { if (!('seq' in it)) return false; const a = JSON.parse(j); delete a.seq; const b = Object.assign({}, it); delete b.seq; return MS.canon(a) === MS.canon(b); }
+
+/* JSON copy of what this user can see, in the Flowlace export format (desktop and web import it). */
+function exportData() {
+  const json = JSON.stringify({ app: 'alphazeta-project-planner', version: 4, exportedAt: new Date().toISOString(), workspace: SY.ws ? { id: SY.ws.id, name: SY.ws.name } : null, data: S }, null, 2);
+  const name = `${(String(SY.ws && SY.ws.name || 'flowlace').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'flowlace')}-export-${dn2iso(todayDN())}.json`;
+  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  toast(`Downloaded ${name}`);
+}
 
 /* Imports a JSON export (HTML version or another workspace) into this workspace: validated, summarised, applied in
    one transaction, without duplicates (same identifier = same record) and without deleting anything. */

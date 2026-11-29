@@ -57,6 +57,27 @@ async function signIn(p, email, password) {
     const sharedTasks = snap.records.filter(r => r.coll === 'tasks' && r.data.projectId === shared.id).length;
     await shot(m, '01-master-overview');
 
+    step = 'master: Workspace & account tab, export and import (desktop format)';
+    await go(m, 'settings'); await m.click('[role=tab][data-act=stab][data-v=data]'); await H.sleep(400);
+    assert.equal(await m.evaluate(() => document.querySelector('[role=tab][aria-selected=true]').dataset.v), 'data', 'Workspace tab opens');
+    const [dl] = await Promise.all([m.waitForEvent('download'), m.click('[data-dact=export-json]')]);
+    const exported = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+    assert.ok(Array.isArray(exported.data.projects) && exported.data.projects.length === projects.length, 'export has the projects');
+    const extra = JSON.parse(JSON.stringify(exported));
+    const np = Object.assign({}, extra.data.projects[0], { id: 'p-imported-1', code: 'IMP-1', name: 'Imported from desktop' });
+    extra.data.projects.push(np);
+    extra.data.tasks.push({ id: 't-imported-1', projectId: 'p-imported-1', name: 'Imported task', status: 'To Do' });
+    const impFile = path.join(H.TMP, 'desktop-export.json'); fs.writeFileSync(impFile, JSON.stringify(extra));
+    await m.setInputFiles('#imp-file', impFile);
+    await until(() => m.evaluate(() => /Import this file\?/.test(document.getElementById('modal-root').textContent)), 5000, 'import summary');
+    await shot(m, '01b-master-import-summary');
+    await m.click('#modal-root [data-act=cf-choice][data-v=go]');
+    await until(() => m.evaluate(() => /Imported:/.test(document.getElementById('toasts').textContent)), 10000, 'imported');
+    await saved(m);
+    const afterImp = await master.snapshot();
+    assert.ok(afterImp.records.some(r => r.id === 'p-imported-1') && afterImp.records.some(r => r.id === 't-imported-1'), 'imported records stored on the server');
+    await shot(m, '01c-master-workspace-tab');
+
     step = 'master invites a member to one project';
     await go(m, 'settings'); await m.click('[role=tab][data-act=stab][data-v=users]');
     await m.waitForSelector('form[data-dform=invite]');
