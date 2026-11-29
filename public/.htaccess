@@ -1,0 +1,36 @@
+# Flowlace Web — public_html/.htaccess (Apache / LiteSpeed, as on Hostinger)
+Options -Indexes
+DirectoryIndex index.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # always HTTPS
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+  # only api/index.php may run as PHP; any other .php request is refused
+  RewriteCond %{REQUEST_URI} !^/?(.*/)?api/index\.php$
+  RewriteRule \.php$ - [F,L]
+  # hidden files (.env, .git…) and private-path.php are never served
+  RewriteRule (^|/)\. - [F,L]
+  RewriteRule private-path\.php$ - [F,L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "no-referrer"
+  Header always set X-Frame-Options "DENY"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+  Header always set Strict-Transport-Security "max-age=31536000" env=HTTPS
+  <FilesMatch "\.(html)$">
+    Header set Cache-Control "no-cache"
+    Header set Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'"
+  </FilesMatch>
+  <FilesMatch "\.(js|css|woff2)$">
+    Header set Cache-Control "public, max-age=300"
+  </FilesMatch>
+</IfModule>
+
+<IfModule mod_php.c>
+  php_flag display_errors Off
+</IfModule>

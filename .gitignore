@@ -1,0 +1,7 @@
+node_modules/
+dist/
+server/config.php
+server/storage/
+tests/.tmp/
+*.log
+.env

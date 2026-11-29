@@ -1,0 +1,22 @@
+/* Flowlace Web additions: sign-in screens, Users & access, member view. */
+.au-wrap{max-width:520px;padding-top:56px}
+.au-form{max-width:none}
+.au-form h1{font-size:22px;margin:2px 0 4px}
+.au-form .hint{margin:4px 0 0}
+.st-ok a{font-weight:600}
+
+/* Users & access */
+.ua-invite .fgrid{max-width:640px}
+.ua-pick{margin-top:10px}
+.ua-pick .lbl{font-weight:600;margin-bottom:4px}
+.ua-tools{display:flex;gap:6px;align-items:center;margin:4px 0 6px;flex-wrap:wrap}
+.ua-tools .in{max-width:240px}
+.ua-list{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:var(--r);padding:6px 10px;background:var(--surface)}
+.ua-list .chk.block{display:block;padding:3px 0}
+.ua-tbl td{vertical-align:top}
+.ua-tbl .act{white-space:nowrap}
+
+/* Members: structure controls are not theirs (the server refuses them anyway) */
+body.is-member [data-act="new-project"],body.is-member [data-act="side-new-project"],body.is-member [data-act="dup-project"],
+body.is-member [data-act="delete-project"],body.is-member [data-act="archive-project"],body.is-member [data-act="restore-project"],
+body.is-member [data-act="wf-import"],body.is-member [data-act="load-examples"],body.is-member [data-act="remove-examples"]{display:none !important}
