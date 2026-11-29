@@ -82,3 +82,36 @@ El Master y los usuarios vienen dentro del backup.
 miembro, solo sus proyectos y la configuración compartida. El Master puede importar una exportación de Flowlace (web o
 escritorio): añade registros nuevos, no borra nada y se guarda en una sola transacción. Una exportación no sustituye a
 un backup: no contiene usuarios ni accesos.
+
+## Despliegue sin SSH (sitio actual: flowlace.bimreadystudio.com)
+
+Instalación actual:
+- Subdominio `flowlace.bimreadystudio.com`, con su carpeta pública en `public_html/flowlace`.
+- Código privado en `domains/bimreadystudio.com/flowlace_private`, fuera de `public_html`.
+- Base de datos `u331117814_flowlace`.
+- Copia de seguridad diaria a las 02:17 (tarea programada en hPanel con `bin/backup.php --keep=30`).
+
+El código se publica en dos ramas del repositorio `oxidodefosforo/flowlace`. La rama `main` del escritorio no se toca.
+- **`web`:** el código fuente de este proyecto.
+- **`web-dist`:** el sitio ya compilado, más `install.php` y `sites/`. Se genera con `sh scripts/publish-dist.sh` y nunca
+  contiene `config.php` ni datos. La configuración inicial solo viaja cifrada (`sites/*.config.enc`, AES-256-GCM); la
+  clave no está en git.
+
+Para actualizar ese sitio:
+1. En tu ordenador:
+   ```bash
+   npm test && sh scripts/publish-dist.sh
+   ```
+2. En el servidor, despliega la rama `web-dist` de `https://github.com/oxidodefosforo/flowlace.git` en la carpeta
+   `fl-installer` de `public_html`. Puedes hacerlo desde hPanel → Git, o desde la API de Hostinger con
+   `hosting_git_deploy-website-repository`.
+3. Crea una tarea programada temporal con este comando:
+   ```
+   /usr/bin/php /home/u331117814/domains/bimreadystudio.com/public_html/fl-installer/install.php bimreadystudio
+   ```
+   Al ejecutarse:
+   - hace un backup si hay migraciones pendientes;
+   - actualiza el código y aplica las migraciones;
+   - conserva `config.php` y `storage/`;
+   - borra la carpeta `fl-installer`.
+4. Borra la tarea programada cuando haya corrido (su salida muestra el resultado).
