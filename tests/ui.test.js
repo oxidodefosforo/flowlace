@@ -65,11 +65,15 @@ async function signIn(p, email, password) {
     await m.check(`form[data-dform=invite] input[name=pid][value="${shared.id}"]`);
     await shot(m, '02-master-invite');
     await m.click('form[data-dform=invite] button.primary');
-    await until(() => m.evaluate(() => /outbox/.test(document.getElementById('toasts').textContent)), 8000, 'invite toast');
+    await until(() => m.evaluate(() => /NOT emailed/.test(document.getElementById('toasts').textContent) && !!document.getElementById('manual-link')), 8000, 'invite toast + link');
+    const shownLink = await m.evaluate(() => document.getElementById('manual-link').value);
+    await shot(m, '02b-master-manual-link');
+    await m.click('#modal-root [data-dact=manual-close]');
     await until(() => m.evaluate(e => document.querySelector('#main').textContent.includes(e), MEMBER.email), 8000, 'pending invitation listed');
     await shot(m, '03-master-users');
     const tok = H.lastLinkTo(MEMBER.email, 'invite');
     assert.ok(tok, 'invitation email in the outbox');
+    assert.ok(shownLink.endsWith('?invite=' + tok), 'the Master sees the same link');
 
     step = 'the member accepts the invitation';
     const a = await newPage(b, errors);

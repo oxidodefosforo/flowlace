@@ -88,7 +88,9 @@ final class Admin
         if ($m['ok']) Db::q('UPDATE invitations SET sent_at = ?, send_error = NULL, send_count = send_count + 1 WHERE id = ?', [now_utc(), $id]);
         else Db::q('UPDATE invitations SET sent_at = NULL, send_error = ? WHERE id = ?', [mb_substr((string)$m['error'], 0, 500), $id]);
         if (!$m['ok']) return ['ok' => false, 'kind' => 'mail', 'message' => 'The invitation was saved but the email could NOT be sent: ' . $m['error'] . ' Check the email settings and use “Resend”.', 'mail' => $m];
-        return ['ok' => true, 'mail' => $m, 'devLink' => $m['mode'] === 'outbox' && cfg('app.env') === 'development' ? $url : null];
+        // no email service configured (outbox mode): the Master gets the link to pass on personally (it is shown once,
+        // only to the Master, and works once like any invitation link)
+        return ['ok' => true, 'mail' => $m, 'manualLink' => $m['mode'] === 'outbox' ? $url : null];
     }
 
     /* New link (the previous one stops working) and a new expiry date. */

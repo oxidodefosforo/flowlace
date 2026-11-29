@@ -83,7 +83,7 @@ function settingsUsers() {
   const A = WSD.admin, P = A.projects || [], pn = new Map(P.map(p => [p.id, p]));
   const members = A.users.filter(u => u.role !== 'master');
   const nm = ids => ids.map(id => pn.get(id)).filter(Boolean);
-  const mailNote = A.mail && A.mail.mode === 'outbox' ? '<p class="notice"><span>Email is in <b>development mode</b>: invitations are saved in the server’s outbox folder and <b>not sent</b> to anyone. Set <span class="mono">mail.transport</span> to <span class="mono">smtp</span> in config.php to send them.</span></p>' : '';
+  const mailNote = A.mail && A.mail.mode === 'outbox' ? '<p class="notice"><span><b>No email service is configured:</b> invitations are <b>not emailed</b>. After inviting someone, Flowlace shows the link for you to send personally. Password-reset emails can’t be sent either. Set up SMTP in config.php on the server to send them automatically.</span></p>' : '';
   let h = `<div class="sgrid ws-grid">${mailNote ? `<div class="span2">${mailNote}</div>` : ''}
     <section class="panelbox span2"><h2>Invite someone</h2>
     <p class="note" style="margin:0 0 8px">They receive an email with a link to choose their password; their email is their sign-in name. Members see every task of the projects you give them, can update operational information (tasks, deliverables, dates, status, progress, assignees, planned hours) and can’t change settings, workflow definitions, people, users or access. If the person already has an account, they simply get the new projects.</p>
@@ -111,10 +111,18 @@ function settingsUsers() {
   h += `<section class="panelbox span2"><h2>Access by project</h2><div class="twrap"><table class="tbl ua-tbl"><thead><tr><th>Project</th><th>Members with access</th><th class="act"><span class="sr">Actions</span></th></tr></thead><tbody>
     ${P.map(p => { const who = members.filter(u => u.projects.includes(p.id)); return `<tr><td><b>${esc(projLabel(p))}</b></td><td>${who.length ? who.map(u => `<span class="chip ${u.active ? 'c-n' : 'c-w'}">${esc(u.name)}</span>`).join(' ') : '<span class="muted">Only the Master</span>'}</td><td class="act"><button class="btn sm" data-dact="ua-proj" data-id="${esc(p.id)}">Members…</button></td></tr>`; }).join('') || '<tr><td colspan="3" class="muted">No projects yet.</td></tr>'}
     </tbody></table></div></section>
-    <section class="panelbox"><h2>Email</h2><p class="note">Mode: <b>${A.mail.mode === 'smtp' ? 'SMTP (real emails)' : 'Development outbox (nothing is sent)'}</b>. The SMTP server and its password are set in config.php on the server, never here.</p>
+    <section class="panelbox"><h2>Email</h2><p class="note">Mode: <b>${A.mail.mode === 'smtp' ? 'SMTP (real emails)' : 'No email service (nothing is sent)'}</b>. The SMTP server and its password are set in config.php on the server, never here.</p>
     <form data-dform="mail-test" class="addrow"><input class="in" type="email" name="to" placeholder="${esc(SY.user.email)}" aria-label="Send a test email to"><button class="btn">Send test email</button></form></section>
     <section class="panelbox"><h2>Security log</h2><p class="note">Sign-ins, invitations, access changes and deactivations.</p><div class="data-actions"><button class="btn" data-dact="ua-audit">Show the latest events</button></div></section>`;
   return h + '</div>';
+}
+
+/* Without an email service the Master passes the link on personally. Shown once; it works once and expires. */
+function showManualLink(url, email) {
+  openModal(`<div class="m-head"><div><div class="eyebrow">Not emailed</div><h2>Send this invitation link${email ? ` to ${esc(email)}` : ''}</h2></div><button type="button" class="x" data-dact="manual-close" aria-label="Close">×</button></div>
+    <p>No email service is configured on the server, so Flowlace did not send anything. Copy the link and send it to the person yourself (a private message, not a public channel). It works once, expires in 7 days, and is shown only now — use <b>Resend</b> later to get a new one.</p>
+    <input class="in mono" id="manual-link" readonly value="${esc(url)}" style="width:100%">
+    <div class="m-actions"><button class="btn ghost" data-dact="manual-close">Close</button><button class="btn primary" data-dact="copy-link">Copy link</button></div>`, { focus: '#manual-link' });
 }
 
 function accessModal(kind, id) {
@@ -191,6 +199,8 @@ async function wsAct(a) {
       await API.account.signOut(); location.replace(location.pathname); return;
     }
     case 'import-json': { const f = document.getElementById('imp-file'); if (f) { f.value = ''; f.click(); } return; }
+    case 'manual-close': closeModal(true); refreshWSD(true); return;
+    case 'copy-link': { const i = document.getElementById('manual-link'); if (!i) return; i.select(); try { await navigator.clipboard.writeText(i.value); toast('Link copied'); } catch (e) { document.execCommand('copy'); toast('Link copied'); } return; }
     case 'ua-user': accessModal('user', id); return;
     case 'ua-proj': accessModal('proj', id); return;
     case 'ua-deact': case 'ua-react': {
@@ -203,9 +213,9 @@ async function wsAct(a) {
     }
     case 'inv-resend': {
       const r = await API.admin.resend(+id);
-      if (!r.ok) toast(r.message, 'err'); else toast(r.mail && r.mail.mode === 'outbox' ? 'New invitation saved in the development outbox (not sent).' : 'New invitation sent. The previous link no longer works.');
-      if (r.devLink) console.info('Invitation link (development):', r.devLink);
-      refreshWSD(true); return;
+      if (!r.ok) toast(r.message, 'err'); else toast(r.mail && r.mail.mode === 'outbox' ? 'New invitation link created (not emailed). The previous link no longer works.' : 'New invitation sent. The previous link no longer works.');
+      if (r.manualLink) showManualLink(r.manualLink); else refreshWSD(true);
+      return;
     }
     case 'inv-revoke': {
       if (!await confirmBox('Revoke this invitation?', 'The link in the email stops working. You can invite the same address again later.', 'Revoke')) return;
@@ -242,10 +252,11 @@ async function wsForm(form) {
     btn.disabled = false; btn.textContent = 'Send invitation';
     if (!r.ok) { err.textContent = r.message; refreshWSD(true); return; }
     if (r.existing) toast(r.added ? `${email} already has an account: ${plural(r.added, 'project')} added. ${r.mail && !r.mail.ok ? 'The notification email could not be sent.' : ''}` : `${email} already had access to those projects.`);
-    else if (r.mail && r.mail.mode === 'outbox') toast(`Invitation for ${email} saved in the development outbox — it was NOT emailed.`);
+    else if (r.mail && r.mail.mode === 'outbox') toast(`Invitation for ${email} created — it was NOT emailed (no email service configured).`);
     else toast(`Invitation sent to ${email}`);
-    if (r.devLink) console.info('Invitation link (development):', r.devLink);
-    form.reset(); refreshWSD(true); return;
+    form.reset();
+    if (r.manualLink) showManualLink(r.manualLink, email); else refreshWSD(true);
+    return;
   }
   if (k === 'ua-user' || k === 'ua-proj') {
     const r = k === 'ua-user' ? await API.admin.setUserAccess(+form.dataset.id, checked('pid')) : await API.admin.setProjectAccess(form.dataset.id, checked('uid').map(Number));
