@@ -89,3 +89,7 @@ try {
     exit(1);
 }
 if (!$dirMode) { rrm($tmp); @unlink(ZIP); @unlink(__FILE__); say('package and installer removed'); }
+if ($site) {
+    foreach ((array)($siteCfg['remove'] ?? []) as $f) if (preg_match('/^[A-Za-z0-9._-]+$/', $f) && is_file(PUBLIC_DIR . "/$f")) { unlink(PUBLIC_DIR . "/$f"); say("removed $f"); }
+    if (!empty($siteCfg['cleanup'])) { rrm(__DIR__); say('installer copy removed'); }
+}
