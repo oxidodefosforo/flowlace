@@ -48,6 +48,18 @@ nav{position:fixed;top:0;left:0;right:0;z-index:200;padding:0 48px;height:88px;d
 .nav-links a:hover{color:var(--ink)}
 .nav-cta{background:var(--ink)!important;color:#fff!important;padding:9px 18px;border-radius:6px;font-size:13px;font-weight:600!important}
 .nav-cta:hover{background:var(--red)!important}
+.nav-right{display:flex;align-items:center;gap:28px}
+.nav-right>.nav-cta{display:inline-block;text-decoration:none;transition:background .2s;white-space:nowrap}
+/* Flowlace: external app access, outlined to stand apart from the section links and the main call to action */
+.nav-links a.nav-app{display:inline-flex;align-items:center;gap:7px;padding:7px 12px 7px 10px;border:1.5px solid var(--ink);border-radius:6px;background:#fff;color:var(--ink);font-size:13px;font-weight:600;transition:color .2s,border-color .2s,background .2s}
+.nav-links a.nav-app:hover,.nav-links a.nav-app:focus-visible{color:var(--red);border-color:var(--red)}
+.nav-app-ico{width:13px;height:13px;fill:var(--red);flex-shrink:0}
+.nav-app-ext{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;opacity:.7}
+.nav-toggle{display:none;width:40px;height:40px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0}
+.nav-toggle span{display:block;width:18px;height:2px;border-radius:2px;background:var(--ink);transition:transform .2s,opacity .2s}
+nav.open .nav-toggle span:nth-child(1){transform:translateY(6px) rotate(45deg)}
+nav.open .nav-toggle span:nth-child(2){opacity:0}
+nav.open .nav-toggle span:nth-child(3){transform:translateY(-6px) rotate(-45deg)}
 
 /* BUTTONS */
 .btn{display:inline-flex;align-items:center;gap:8px;padding:14px 28px;border-radius:8px;font-family:'Instrument Sans',sans-serif;font-size:15px;font-weight:600;text-decoration:none;cursor:pointer;border:none;transition:all .22s;white-space:nowrap}
@@ -392,8 +404,14 @@ footer{background:#0A0A09;border-top:1px solid rgba(255,255,255,.055);padding:52
   /* ── NAV ── */
   nav{padding:0 18px;height:76px}
   .nav-logo{padding:8px 12px 8px 8px;border-radius:12px;gap:10px}
-  .nav-links{gap:0}
-  .nav-links li:not(:last-child){display:none}
+  .nav-right{gap:10px}
+  .nav-toggle{display:flex}
+  .nav-links{display:none;position:fixed;top:76px;left:0;right:0;flex-direction:column;align-items:stretch;gap:0;padding:8px 18px 18px;background:var(--bg);border-bottom:1px solid var(--border);box-shadow:0 14px 28px rgba(0,0,0,.08);max-height:calc(100vh - 76px);overflow-y:auto}
+  nav.open .nav-links{display:flex}
+  .nav-links li a{display:block;padding:13px 4px;font-size:15px;border-bottom:1px solid var(--border)}
+  .nav-links li.nav-app-item{padding-top:14px}
+  .nav-links a.nav-app{display:flex;justify-content:center;padding:12px 14px;font-size:15px;border-bottom:1.5px solid var(--ink)}
+  .nav-links a.nav-app:hover,.nav-links a.nav-app:focus-visible{border-bottom-color:var(--red)}
   .nav-cta{padding:8px 15px;font-size:12.5px}
 
   .nav-logo-img{width:36px;height:36px}
@@ -616,13 +634,17 @@ footer{background:#0A0A09;border-top:1px solid rgba(255,255,255,.055);padding:52
 
 <nav id="top">
   <a href="#top" class="nav-logo" aria-label="BIM Ready Studio home"><img src="BIMReadyStudio_IconOnly(1).png" alt="BIM Ready Studio icon" class="nav-logo-img"><span class="nav-logo-text">BIM Ready <em>Studio</em></span></a>
-  <ul class="nav-links">
-    <li><a href="#programs">Programs</a></li>
-    <li><a href="#pricing">Pricing</a></li>
-    <li><a href="#how">How It Works</a></li>
-    <li><a href="#faq">FAQ</a></li>
-    <li><a href="https://calendly.com/juan-jugo94/30min?month=2026-07" target="_blank" rel="noopener" class="nav-cta">Book a Free Call</a></li>
-  </ul>
+  <div class="nav-right">
+    <ul class="nav-links" id="nav-menu">
+      <li><a href="#programs">Programs</a></li>
+      <li><a href="#pricing">Pricing</a></li>
+      <li><a href="#how">How It Works</a></li>
+      <li><a href="#faq">FAQ</a></li>
+      <li class="nav-app-item"><a href="https://flowlace.bimreadystudio.com/#overview" target="_blank" rel="noopener noreferrer" class="nav-app" aria-label="Flowlace, project app (opens in a new tab)"><svg class="nav-app-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="6" height="6" rx="1.5"/><rect x="9" y="1" width="6" height="6" rx="1.5"/><rect x="1" y="9" width="6" height="6" rx="1.5"/><rect x="9" y="9" width="6" height="6" rx="1.5"/></svg><span>Flowlace</span><svg class="nav-app-ext" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3 4 12"/></svg></a></li>
+    </ul>
+    <a href="https://calendly.com/juan-jugo94/30min?month=2026-07" target="_blank" rel="noopener" class="nav-cta">Book a Free Call</a>
+    <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="nav-menu" aria-label="Open menu"><span></span><span></span><span></span></button>
+  </div>
 </nav>
 
 <!-- HERO -->
@@ -1086,6 +1108,17 @@ function faqT(btn){
 const obs=new IntersectionObserver(e=>{e.forEach(x=>{if(x.isIntersecting)x.target.classList.add('in')})},{threshold:0.07,rootMargin:'0px 0px -24px 0px'});
 document.querySelectorAll('.r').forEach(el=>obs.observe(el));
 window.addEventListener('scroll',()=>{document.querySelector('nav').style.boxShadow=window.scrollY>8?'0 2px 24px rgba(0,0,0,.09)':'none'});
+
+/* MOBILE MENU */
+(function(){
+  const nav=document.querySelector('nav'),btn=nav.querySelector('.nav-toggle');
+  const set=o=>{nav.classList.toggle('open',o);btn.setAttribute('aria-expanded',String(o));btn.setAttribute('aria-label',o?'Close menu':'Open menu');};
+  btn.addEventListener('click',()=>set(!nav.classList.contains('open')));
+  nav.querySelectorAll('.nav-links a').forEach(a=>a.addEventListener('click',()=>set(false)));
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&nav.classList.contains('open')){set(false);btn.focus();}});
+  document.addEventListener('click',e=>{if(nav.classList.contains('open')&&!nav.contains(e.target))set(false);});
+  window.addEventListener('resize',()=>{if(window.innerWidth>900)set(false);});
+})();
 
 render('f',0);render('a',0);startTimer('f');
 
