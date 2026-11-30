@@ -13,16 +13,28 @@ listenWorkspace();
 
 const WEB = { accessKey: null, poll: null, polling: false, reloading: false };
 
+/* The person, company, role and permissions from me / login (re-read from the server at every page load). */
+function applyMe(me) {
+  SY.user = me.user;
+  SY.company = me.company; SY.membership = me.membership; SY.companies = me.companies || [];
+  SY.perms = me.membership && (me.membership.owner || me.membership.viaPlatform) ? null : new Set(me.perms || []);
+  SY.access = Array.isArray(me.user.projects) ? new Set(me.user.projects) : null;
+  SY.team = me.team || [];
+  SY.isAdmin = SY.perms === null;
+  document.body.classList.toggle('is-member', SY.perms !== null);
+  document.body.classList.toggle('is-master', SY.perms === null);
+  document.body.classList.toggle('is-platform', !!me.user.platformOwner);
+  for (const g of PERMS.groups) for (const p of g.perms) document.body.classList.toggle('no-' + p.key.replace(/\./g, '-'), !can(p.key));
+}
+
 async function bootWeb(meRes) {
+  if (!meRes.company) { showStart('no-company', { info: meRes }); return; }
   const snap = await API.data.snapshot();
-  if (!snap.ok) { if (snap.kind === 'auth') showStart('login'); else showStart('error', { err: snap.message }); return; }
+  if (!snap.ok) { if (snap.kind === 'auth') showStart('login'); else if (snap.kind === 'no-company') showStart('no-company', { info: meRes }); else showStart('error', { err: snap.message }); return; }
   const ps = await API.data.getUserState();
-  SY.user = meRes.user; SY.isAdmin = meRes.user.role === 'master';
-  SY.access = Array.isArray(meRes.user.projects) ? new Set(meRes.user.projects) : null;
+  applyMe(meRes);
   SY.ws = Object.assign({}, snap.workspace); SY.conn = { state: 'connected' };
   WEB.accessKey = snap.accessKey;
-  document.body.classList.toggle('is-member', !SY.isAdmin);
-  document.body.classList.toggle('is-master', SY.isAdmin);
   const empty = loadFromSnapshot(snap, ps && ps.ok ? ps.data : null);
   memberAdoptLocal();
   PS.last = JSON.stringify({ v: 1, prefs, views: S.views || [], favorites: S.favorites || [] });
@@ -32,11 +44,46 @@ async function bootWeb(meRes) {
   API.setConn('connected');
   setState('saved');
   route();
-  if (empty && SY.isAdmin) save();        // the standard configuration of a new workspace is saved once
+  companyBar();
+  if (empty && can('company.settings')) save();        // the standard configuration of a new company is saved once
   const t = sessionStorageSafe('ms-toast'); if (t) { toast(t); sessionStorageSafe('ms-toast', null); }
-  if (!SY.isAdmin && SY.access && !SY.access.size) toast('No project has been shared with you yet. Ask the administrator for access.');
+  if (SY.access && !SY.access.size && !can('projects.create')) toast('No project has been shared with you yet in this company. Ask a company administrator for access.');
   offerPending();
   startPolling();
+}
+
+/* ----- which company: indicator + switcher at the top of the sidebar ----- */
+function companyBar() {
+  if (!SY.company || !SY.user) return;
+  let el = document.getElementById('co-bar');
+  const side = document.getElementById('side');
+  if (!side) return;
+  if (!el) { el = document.createElement('div'); el.id = 'co-bar'; side.insertBefore(el, side.children[1] || null); }
+  const co = SY.company || {}, mine = SY.companies || [], via = SY.membership && SY.membership.viaPlatform;
+  const others = mine.filter(c => c.id !== co.id);
+  el.className = 'co-bar' + (via ? ' via' : '') + (co.status === 'suspended' ? ' susp' : '');
+  el.innerHTML = `<div class="co-eyebrow">${via ? 'Administering as Platform Owner' : 'Company'}</div>
+    <div class="co-name" title="${esc(co.name || '')}">${esc(co.name || '')}${co.status === 'suspended' ? ' <span class="co-tag">Suspended</span>' : ''}</div>
+    <div class="co-role">${esc(via ? 'Full platform access' : (SY.membership && SY.membership.roleName) || '')}</div>
+    ${others.length || SY.user.platformOwner ? `<select class="in sm co-switch" aria-label="Switch company" data-co-switch>
+      <option value="">Switch company…</option>${others.map(c => `<option value="${c.id}">${esc(c.name)} — ${esc(c.role)}</option>`).join('')}
+      ${SY.user.platformOwner ? '<option value="__platform">All companies (Platform)…</option>' : ''}</select>` : ''}`;
+}
+document.addEventListener('change', async e => {
+  const s = e.target.closest && e.target.closest('[data-co-switch]'); if (!s) return;
+  const v = s.value; s.value = '';
+  if (!v) return;
+  if (v === '__platform') { go('settings'); ui.stab = 'platform'; prefs.stab = 'platform'; render(); return; }
+  switchCompany(+v);
+});
+async function switchCompany(id) {
+  if (!await beforeLeaving('switch company')) return;
+  WEB.reloading = true;
+  const r = await API.account.switchCompany(id);
+  if (!r.ok) { WEB.reloading = false; toast(r.message, 'err'); return; }
+  savePendingFile(true);
+  location.hash = 'overview';
+  location.reload();
 }
 
 /* ----- live updates ----- */
@@ -77,10 +124,13 @@ async function accessChanged() {
   else showStart('error', { err: me.message || 'The server did not answer.' });
 })();
 
-/* Members: structure actions are refused before anything changes on screen (the server refuses them anyway). */
-const MASTER_ONLY_ACTS = new Set(['new-project', 'side-new-project', 'dup-project', 'delete-project', 'archive-project', 'restore-project', 'wf-import', 'load-examples', 'remove-examples']);
+/* Actions that need a permission are refused before anything changes on screen (the server refuses them anyway). */
+const ACT_PERMS = { 'new-project': 'projects.create', 'side-new-project': 'projects.create', 'dup-project': 'projects.create', 'delete-project': 'projects.delete',
+  'archive-project': 'projects.archive', 'restore-project': 'projects.archive', 'wf-import': 'workflows.edit', 'wf-save': 'workflows.publish', 'wf-discard': 'workflows.edit',
+  'wf-retire': 'workflows.edit', 'wf-restore': 'workflows.edit', 'wf-move': 'workflows.edit', 'load-examples': '*', 'remove-examples': '*', 'clear-examples': '*' };
 document.addEventListener('click', e => {
-  if (!SY.started || isMaster()) return;
+  if (!SY.started || canAll()) return;
   const a = e.target.closest && e.target.closest('[data-act]');
-  if (a && MASTER_ONLY_ACTS.has(a.dataset.act)) { e.preventDefault(); e.stopImmediatePropagation(); toast('Only the Master can create, archive or delete projects and import workflows.', 'err'); }
+  const need = a && ACT_PERMS[a.dataset.act];
+  if (need && !(need === '*' ? canAll() : can(need))) { e.preventDefault(); e.stopImmediatePropagation(); toast(`Your role doesn’t allow this${need === '*' ? '' : ` (${PERM_LABEL[need]})`}.`, 'err'); }
 }, true);

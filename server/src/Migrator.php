@@ -11,6 +11,9 @@ final class Migrator
         foreach (glob(PRIVATE_DIR . '/migrations/*.sql') ?: [] as $f) {
             if (preg_match('/^(\d+)_([a-z0-9_-]+)\.sql$/i', basename($f), $m)) $out[(int)$m[1]] = ['version' => (int)$m[1], 'name' => $m[2], 'file' => $f];
         }
+        foreach (glob(PRIVATE_DIR . '/migrations/*.php') ?: [] as $f) {
+            if (preg_match('/^(\d+)_([a-z0-9_-]+)\.php$/i', basename($f), $m)) $out[(int)$m[1]] = ['version' => (int)$m[1], 'name' => $m[2], 'file' => $f];
+        }
         ksort($out);
         return array_values($out);
     }
@@ -23,7 +26,7 @@ final class Migrator
     }
 
     /** @return string[] names applied */
-    public static function run(): array
+    public static function run(?int $upTo = null): array
     {
         $pdo = Db::pdo();
         $pdo->exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INT NOT NULL PRIMARY KEY, name VARCHAR(190) NOT NULL, applied_at DATETIME(3) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
@@ -34,7 +37,9 @@ final class Migrator
             $have = array_map('intval', Db::q('SELECT version FROM schema_migrations')->fetchAll(\PDO::FETCH_COLUMN));
             foreach (self::files() as $m) {
                 if (in_array($m['version'], $have, true)) continue;
-                foreach (self::statements((string)file_get_contents($m['file'])) as $sql) $pdo->exec($sql);   // DDL auto-commits in MySQL
+                if ($upTo !== null && $m['version'] > $upTo) break;
+                if (substr($m['file'], -4) === '.php') { $fn = require $m['file']; $fn($pdo); }          // checks before each step: safe to re-run
+                else foreach (self::statements((string)file_get_contents($m['file'])) as $sql) $pdo->exec($sql);   // DDL auto-commits in MySQL
                 Db::q('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)', [$m['version'], $m['name'], now_utc()]);
                 $done[] = sprintf('%03d_%s', $m['version'], $m['name']);
             }

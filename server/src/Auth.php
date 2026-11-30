@@ -39,7 +39,7 @@ final class Auth
         if (self::$user !== null) return self::$user;
         $tok = $_COOKIE[self::cookieName()] ?? '';
         if (!is_string($tok) || strlen($tok) < 20 || strlen($tok) > 200) return null;
-        $row = Db::one('SELECT s.id_hash, s.csrf, s.expires_at, s.last_seen_at, s.auth_version AS s_ver, u.id, u.email, u.name, u.role, u.active, u.auth_version
+        $row = Db::one('SELECT s.id_hash, s.csrf, s.expires_at, s.last_seen_at, s.auth_version AS s_ver, s.company_id, u.id, u.email, u.name, u.role, u.active, u.auth_version
                         FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id_hash = ?', [token_hash($tok)]);
         if (!$row) return null;
         $now = now_utc();
@@ -50,20 +50,29 @@ final class Auth
         }
         if (strtotime($row['last_seen_at'] . ' UTC') < time() - 300) Db::q('UPDATE sessions SET last_seen_at = ? WHERE id_hash = ?', [$now, $row['id_hash']]);
         self::$session = ['id_hash' => $row['id_hash'], 'csrf' => $row['csrf']];
-        self::$user = ['id' => (int)$row['id'], 'email' => $row['email'], 'name' => $row['name'], 'role' => $row['role']];
+        self::$user = ['id' => (int)$row['id'], 'email' => $row['email'], 'name' => $row['name'], 'role' => $row['role'], 'company_id' => $row['company_id'] === null ? null : (int)$row['company_id']];
         return self::$user;
     }
 
     public static function csrf(): ?string { self::user(); return self::$session['csrf'] ?? null; }
 
-    public static function startSession(array $u): void
+    /* The company this session works in (set only after a membership check, see Ctx / Account::switchCompany). */
+    public static function setSessionCompany(int $cid): void
+    {
+        if (!self::$session) return;
+        Db::q('UPDATE sessions SET company_id = ? WHERE id_hash = ?', [$cid, self::$session['id_hash']]);
+        Db::q('UPDATE users SET last_company_id = ? WHERE id = ?', [$cid, self::$user['id']]);
+        self::$user['company_id'] = $cid;
+    }
+
+    public static function startSession(array $u, ?int $companyId = null): void
     {
         $tok = random_token(32);
         $now = now_utc();
         $ttl = (int)cfg('security.session_days', 30) * 86400;
         $ver = (int)Db::val('SELECT auth_version FROM users WHERE id = ?', [$u['id']]);
-        Db::q('INSERT INTO sessions (id_hash, user_id, csrf, auth_version, created_at, last_seen_at, expires_at, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [token_hash($tok), $u['id'], random_token(32), $ver, $now, $now, gmdate('Y-m-d H:i:s', time() + $ttl), Http::ip(), mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 250)]);
+        Db::q('INSERT INTO sessions (id_hash, user_id, company_id, csrf, auth_version, created_at, last_seen_at, expires_at, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [token_hash($tok), $u['id'], $companyId, random_token(32), $ver, $now, $now, gmdate('Y-m-d H:i:s', time() + $ttl), Http::ip(), mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 250)]);
         Db::q('UPDATE users SET last_login_at = ? WHERE id = ?', [$now, $u['id']]);
         Db::q('DELETE FROM sessions WHERE expires_at < ?', [$now]);
         self::setCookie($tok, time() + $ttl);

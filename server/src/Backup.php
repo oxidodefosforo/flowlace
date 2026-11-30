@@ -7,9 +7,15 @@ namespace Flowlace;
 final class Backup
 {
     public const FORMAT = 'flowlace-web-backup';
-    public const TABLES = ['meta', 'users', 'project_access', 'invitations', 'password_resets', 'records', 'batches', 'changes', 'user_state', 'audit_log'];
+    public const TABLES = ['meta', 'users', 'companies', 'company_roles', 'memberships', 'company_codes', 'platform_settings', 'project_access', 'invitations', 'password_resets', 'records', 'batches', 'changes', 'user_state', 'audit_log'];
 
     public static function dir(): string { return storage_dir('backups'); }
+    /** The tables of TABLES that exist in this database (an older schema has fewer). */
+    public static function existing(): array
+    {
+        $have = Db::q('SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()')->fetchAll(\PDO::FETCH_COLUMN);
+        return array_values(array_filter(self::TABLES, fn($t) => in_array($t, $have, true)));
+    }
 
     public static function create(string $reason = 'manual'): array
     {
@@ -21,10 +27,11 @@ final class Backup
         $pdo->exec('SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ');
         $pdo->exec('START TRANSACTION WITH CONSISTENT SNAPSHOT');         // one consistent view while the app keeps running
         $counts = [];
+        $tables = self::existing();
         try {
-            foreach (self::TABLES as $t) $counts[$t] = (int)Db::val("SELECT COUNT(*) FROM `$t`");
+            foreach ($tables as $t) $counts[$t] = (int)Db::val("SELECT COUNT(*) FROM `$t`");
             gzwrite($gz, json_encode(['format' => self::FORMAT, 'app' => APP_VERSION, 'schema' => Migrator::current(), 'takenAt' => gmdate('c'), 'reason' => $reason, 'counts' => $counts]) . "\n");
-            foreach (self::TABLES as $t) {
+            foreach ($tables as $t) {
                 $st = $pdo->query("SELECT * FROM `$t`", \PDO::FETCH_ASSOC);
                 while ($row = $st->fetch()) gzwrite($gz, json_encode(['t' => $t, 'r' => $row], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) . "\n");
             }
@@ -35,7 +42,7 @@ final class Backup
         $check = self::inspect($tmp);
         if (!$check['ok']) { @unlink($tmp); throw new \RuntimeException('The backup could not be verified: ' . $check['message']); }
         rename($tmp, $file);
-        Store::setMeta('last_backup_at', gmdate('c'));
+        Db::q('INSERT INTO meta (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', ['last_backup_at', gmdate('c')]);
         return ['file' => $file, 'size' => filesize($file), 'counts' => $counts];
     }
 
@@ -66,12 +73,20 @@ final class Backup
         $c = self::inspect($file);
         if (!$c['ok']) throw new \RuntimeException('This backup can’t be restored: ' . $c['message']);
         $pre = self::create('before-restore');
-        $epoch = Store::epoch();
         $pdo = Db::pdo();
+        $schema = (int)$c['head']['schema'];
+        if ($schema < Migrator::current()) {
+            // a backup of an older version: rebuild the database structure of that version, load the data, then upgrade it
+            $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
+            foreach (Db::q('SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()')->fetchAll(\PDO::FETCH_COLUMN) as $t)
+                if (in_array($t, array_merge(self::TABLES, ['sessions', 'throttle', 'schema_migrations']), true)) $pdo->exec("DROP TABLE `$t`");
+            $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
+            Migrator::run($schema);
+        }
         $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
         $pdo->beginTransaction();
         try {
-            foreach (array_reverse(self::TABLES) as $t) $pdo->exec("DELETE FROM `$t`");
+            foreach (array_reverse(self::existing()) as $t) $pdo->exec("DELETE FROM `$t`");
             $pdo->exec('DELETE FROM sessions');                         // everyone signs in again
             $gz = gzopen($file, 'rb'); gzgets($gz, 1 << 20);
             $stmts = [];
@@ -85,11 +100,13 @@ final class Backup
                 $stmts[$key]->execute(array_values($r));
             }
             gzclose($gz);
-            Db::q('INSERT INTO meta (k, v) VALUES (\'epoch\', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [(string)($epoch + 1)]);   // open browsers reload everything
+            if (in_array('companies', self::existing(), true)) $pdo->exec('UPDATE companies SET epoch = epoch + 1');   // open browsers reload everything
+            else $pdo->exec("UPDATE meta SET v = v + 1 WHERE k = 'epoch'");
             $pdo->commit();
         } catch (\Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); $pdo->exec('SET FOREIGN_KEY_CHECKS = 1'); throw $e; }
         $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
         Migrator::run();                                               // a backup from an older version is brought up to date
+        if ($schema < 2) Db::q('UPDATE companies SET epoch = epoch + 1');
         return ['restored' => $c['head'], 'preRestore' => $pre['file']];
     }
 }

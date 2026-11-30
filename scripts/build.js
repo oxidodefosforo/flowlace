@@ -34,7 +34,9 @@ function build() {
 
   const css = list(path.join(FE, 'styles'), '.css').map(f => `/* ${f} */\n` + read(path.join(FE, 'styles', f))).join('\n');
   fs.writeFileSync(path.join(PUB, 'app.css'), css);
-  fs.writeFileSync(path.join(PUB, 'shared.js'), ['canonical.js', 'schema.js'].map(f => read(path.join(FE, 'shared', f))).join('\n'));
+  const permsJson = JSON.parse(read(path.join(ROOT, 'server', 'src', 'permissions.json')));   // one source for server and browser
+  fs.writeFileSync(path.join(PUB, 'shared.js'), ['canonical.js', 'schema.js'].map(f => read(path.join(FE, 'shared', f))).join('\n') +
+    `\n/* company permissions catalogue and change rules (server/src/permissions.json) */\nwindow.FLW_PERMS = ${JSON.stringify(permsJson)};\n`);
   fs.copyFileSync(path.join(FE, 'web', 'api.js'), path.join(PUB, 'api.js'));
 
   const appFiles = list(path.join(FE, 'app'), '.js');

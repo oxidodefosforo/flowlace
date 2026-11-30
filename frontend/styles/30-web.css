@@ -16,7 +16,39 @@
 .ua-tbl td{vertical-align:top}
 .ua-tbl .act{white-space:nowrap}
 
-/* Members: structure controls are not theirs (the server refuses them anyway) */
-body.is-member [data-act="new-project"],body.is-member [data-act="side-new-project"],body.is-member [data-act="dup-project"],
-body.is-member [data-act="delete-project"],body.is-member [data-act="archive-project"],body.is-member [data-act="restore-project"],
-body.is-member [data-act="wf-import"],body.is-member [data-act="load-examples"],body.is-member [data-act="remove-examples"]{display:none !important}
+/* Controls the role of this person doesn't allow are hidden (body.no-<permission>); the server refuses them anyway */
+body.no-projects-create [data-act="new-project"],body.no-projects-create [data-act="side-new-project"],body.no-projects-create [data-act="dup-project"],
+body.no-projects-delete [data-act="delete-project"],body.no-projects-archive [data-act="archive-project"],body.no-projects-archive [data-act="restore-project"],
+body.no-workflows-edit [data-act="wf-import"],body.no-workflows-publish [data-act="wf-save"],body.no-workflows-edit [data-act="wf-discard"],
+body.no-workflows-edit [data-act="wf-retire"],body.no-workflows-edit [data-act="wf-restore"],
+body.is-member [data-act="load-examples"],body.is-member [data-act="remove-examples"],body.is-member [data-act="clear-examples"]{display:none !important}
+
+/* Company indicator and switcher */
+.co-bar{margin:6px 10px 10px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);font-size:12px;line-height:1.35}
+.co-bar.via{border-color:var(--warn, #b7791f);box-shadow:inset 3px 0 0 var(--warn, #b7791f)}
+.co-bar.susp{border-color:var(--danger, #c53030)}
+.co-eyebrow{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.co-name{font-weight:700;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.co-role{color:var(--muted)}
+.co-tag{font-size:10px;font-weight:600;color:var(--danger, #c53030);border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-left:4px}
+.co-switch{margin-top:6px;width:100%}
+
+/* Roles & Permissions */
+.rp-wrap{display:grid;grid-template-columns:minmax(240px,320px) 1fr;gap:16px;align-items:start}
+@media (max-width:860px){.rp-wrap{grid-template-columns:1fr}}
+.rp-side .fld{margin-bottom:10px}
+.rp-meta{font-size:12.5px;color:var(--muted);margin:4px 0 10px}
+.rp-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.rp-groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.rp-group{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;background:var(--surface)}
+.rp-group h3{font-size:13px;margin:0 0 6px;display:flex;align-items:center;gap:8px}
+.rp-group h3 label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.rp-perm{display:flex;gap:8px;align-items:flex-start;padding:4px 0;cursor:pointer}
+.rp-perm input{margin-top:3px}
+.rp-perm .rp-hint{display:block;font-size:11.5px;color:var(--muted)}
+.rp-perm.dep .rp-hint.req{color:var(--warn, #b7791f)}
+.rp-perm[hidden]{display:none}
+.rp-note{font-size:12.5px;margin:0 0 10px}
+.rp-dirty{color:var(--warn, #b7791f);font-weight:600}
+.pf-link{display:flex;gap:6px;align-items:center}
+.pf-link input{flex:1}

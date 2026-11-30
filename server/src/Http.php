@@ -71,21 +71,28 @@ final class Http
         }
     }
 
-    /* Signed-in user for a request; on POST also checks the CSRF token of the session. */
-    public static function requireUser(): array
+    /* Signed-in person for a request (context with company, role and permissions); on POST also checks CSRF. */
+    public static function requireUser(): Ctx
     {
-        $u = Auth::user();
-        if (!$u) self::fail('auth', 'Your session has ended. Sign in again.', 401);
+        $c = Ctx::current();
+        if (!$c) self::fail('auth', 'Your session has ended. Sign in again.', 401);
         if (self::method() === 'POST') {
             $t = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
             if (!is_string($t) || !hash_equals((string)Auth::csrf(), $t)) self::fail('csrf', 'The page is out of date. Reload it and try again.', 403);
         }
-        return $u;
+        return $c;
     }
-    public static function requireMaster(): array
+    /* …working in a company where the membership and the company are active (checked on every request). */
+    public static function requireCompany(): Ctx
     {
-        $u = self::requireUser();
-        if (!Perm::isMaster($u)) self::fail('forbidden', 'Only the Master account can do this.', 403);
-        return $u;
+        $c = self::requireUser();
+        if (!$c->hasCompany()) self::fail('no-company', 'You don’t have access to any active company right now. Ask a company administrator for an invitation, or use a company link.', 409);
+        return $c;
+    }
+    public static function requirePlatform(): Ctx
+    {
+        $c = self::requireUser();
+        if (!$c->isPlatform()) self::fail('forbidden', 'Only the Platform Owner can do this.', 403);
+        return $c;
     }
 }

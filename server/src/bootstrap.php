@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 namespace Flowlace;
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 const PRIVATE_DIR = __DIR__ . '/..';
 
 if (PHP_VERSION_ID < 80100) { http_response_code(500); exit('Flowlace needs PHP 8.1 or newer.'); }

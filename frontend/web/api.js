@@ -63,7 +63,9 @@
       reset: (token, password) => post('password/reset', { token, password }),
       inviteCheck: token => call('invite/check', { query: { token } }),
       inviteAccept: (token, name, password) => post('invite/accept', { token, name, password }),
-      install: d => post('install', d)
+      install: d => post('install', d),
+      codeCheck: token => call('code/check', { query: { token } }),
+      codeRedeem: d => post('code/redeem', d)
     },
     data: {
       snapshot: () => call('snapshot'),
@@ -89,19 +91,36 @@
     account: {
       changePassword: (current, password) => post('me/password', { current, password }),
       profile: name => post('me/profile', { name }),
+      switchCompany: companyId => post('me/company', { companyId }),
       signOut: async () => { const r = await post('logout'); me = null; csrf = null; return r; }
     },
-    admin: {
-      overview: () => call('admin/overview'),
-      invite: (email, name, projectIds) => post('admin/invite', { email, name, projectIds }),
-      resend: id => post('admin/invite/resend', { id }),
-      revoke: id => post('admin/invite/revoke', { id }),
-      setUserAccess: (userId, projectIds) => post('admin/user/access', { userId, projectIds }),
-      setProjectAccess: (projectId, userIds) => post('admin/project/access', { projectId, userIds }),
-      setActive: (userId, active) => post('admin/user/active', { userId, active }),
-      mailTest: to => post('admin/mail-test', { to }),
-      rename: name => post('admin/rename', { name }),
-      audit: () => call('admin/audit')
+    company: {
+      overview: () => call('company/overview'),
+      invite: (email, name, roleId, projectIds) => post('company/invite', { email, name, roleId, projectIds }),
+      resend: id => post('company/invite/resend', { id }),
+      revoke: id => post('company/invite/revoke', { id }),
+      setRole: (userId, roleId) => post('company/member/role', { userId, roleId }),
+      setStatus: (userId, active) => post('company/member/status', { userId, active }),
+      setMemberAccess: (userId, projectIds) => post('company/member/access', { userId, projectIds }),
+      setProjectAccess: (projectId, userIds) => post('company/project/access', { projectId, userIds }),
+      linkPerson: (userId, personId) => post('company/member/person', { userId, personId }),
+      rename: name => post('company/rename', { name }),
+      audit: () => call('company/audit'),
+      mailTest: to => post('company/mail-test', { to }),
+      roles: () => call('company/roles'),
+      saveRole: role => post('company/roles/save', role),
+      deleteRole: id => post('company/roles/delete', { id }),
+      resetRole: id => post('company/roles/reset', { id })
+    },
+    platform: {
+      overview: () => call('platform/overview'),
+      setCompanyStatus: (companyId, status) => post('platform/company/status', { companyId, status }),
+      createCode: (email, days, note) => post('platform/codes/create', { email, days, note }),
+      revokeCode: id => post('platform/codes/revoke', { id }),
+      saveRoleTemplates: templates => post('platform/templates/roles', { templates }),
+      saveConfigTemplate: () => post('platform/templates/config', {}),
+      clearConfigTemplate: () => post('platform/templates/config/clear', {}),
+      setAccountActive: (userId, active) => post('platform/account/active', { userId, active })
     }
   };
 })();

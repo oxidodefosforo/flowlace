@@ -29,6 +29,19 @@ Mientras la base de datos esté en una versión anterior a la que espera el cód
 guarda nada. Los navegadores abiertos muestran "The server is being updated" y conservan los cambios pendientes. Al
 terminar la migración, continúan guardando solos.
 
+## Actualizar de la 1.0 a la 1.1 (empresas, roles y permisos)
+
+La 1.1 añade la migración `002_companies` y no borra ni reinicializa nada:
+- Antes de migrar se hace un backup automático: `migrate.php --backup`, o el instalador cuando hay migraciones pendientes.
+- El workspace actual pasa a ser la **empresa inicial**, con el mismo nombre y exactamente los mismos registros, ids, posiciones y layouts.
+- Tu cuenta Master, identificada por su id, sigue siendo la única **Platform Owner** y además es **Company Owner** de esa empresa. Conserva su contraseña.
+- Los miembros existentes pasan a **Task Editor**, con sus mismos proyectos.
+- Las invitaciones pendientes conservan sus proyectos y reciben el rol Task Editor.
+- Si se interrumpe, se puede volver a ejecutar: cada paso comprueba antes de actuar y no duplica empresas, roles ni pertenencias.
+- Los backups de la 1.0 se pueden restaurar en la 1.1: se recrea su estructura, se cargan los datos y se migran.
+
+Los pasos son los mismos que en cualquier actualización, descritos arriba o en "Despliegue sin SSH". Después de actualizar, revisa en *Settings → Roles & Permissions* si quieres ajustar los permisos por defecto de tu empresa.
+
 ## Copias de seguridad
 
 `bin/backup.php` hace una copia **consistente** (una sola transacción de lectura, mientras la aplicación sigue en uso) de

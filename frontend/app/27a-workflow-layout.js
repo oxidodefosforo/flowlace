@@ -58,7 +58,7 @@ const wfKeyResp=k=>{const m=String(k).match(/@(.*)$/);return m?m[1].split('+').f
 const wfFiltered=k=>/[~^@]/.test(String(k));
 
 /* ----- which layout a diagram uses, and who may change it ----- */
-const wfCanEditStd=()=>typeof SY==='undefined'||SY.isAdmin!==false;
+const wfCanEditStd=()=>typeof SY==='undefined'||can('workflows.layout');   /* web: permission of the role in this company */
 function wfLayCtx(c){
   if(!c)return null;
   /* a filtered view never saved yet starts from the visible part of the all-specialties view (see wfDeriveFor) */
@@ -66,7 +66,7 @@ function wfLayCtx(c){
   if(c.scope==='std'){const ed=wfEdit(),own=(ed.layout||{})[c.key]||null,id='std::'+c.key;
     return {...c,base:null,own:own||dv(id),derived:!own&&!!dv(id),canEdit:wfCanEditStd(),canLink:wfCanEditStd(),pub:(wfStd().layout||{})[c.key]||null}}
   const p=project(c.pid),own=((p&&p.wfLayout)||{})[c.key]||null,base=(wfStd().layout||{})[c.key]||null,id='proj:'+c.pid+':'+c.key;
-  return {...c,base,own:own||(base?null:dv(id)),derived:!own&&!base&&!!dv(id),canEdit:!!p&&wfCanEditStd(),canLink:false};   /* web: a project's diagram layout is structure (Master only) */
+  return {...c,base,own:own||(base?null:dv(id)),derived:!own&&!base&&!!dv(id),canEdit:!!p&&wfCanEditStd()&&canProj(p.id),canLink:false};
 }
 const wfCtxId=cx=>cx.scope+':'+(cx.pid||'')+':'+cx.key;
 function wfLayEff(cx){

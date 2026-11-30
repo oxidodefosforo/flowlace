@@ -1,0 +1,354 @@
+{
+ "_comment": "Company permissions. Keys are stable internal names (never rename: they are stored in roles). The server (Perm.php) and the browser (built into shared.js) both read this file. Anything not granted is denied. Platform Owner is NOT a permission: it is a protected account flag and cannot be granted here.",
+ "groups": [
+  {
+   "key": "company",
+   "label": "Company administration",
+   "perms": [
+    {
+     "key": "company.settings",
+     "label": "Manage company settings",
+     "hint": "Company details and logo, project defaults, phases & milestones, disciplines, professional roles and project teams."
+    },
+    {
+     "key": "company.audit",
+     "label": "View the security log",
+     "hint": "Sign-ins, invitations, role, permission and access changes of this company."
+    }
+   ]
+  },
+  {
+   "key": "users",
+   "label": "Users & invitations",
+   "perms": [
+    {
+     "key": "users.view",
+     "label": "View members and invitations"
+    },
+    {
+     "key": "users.invite",
+     "label": "Invite people, resend and revoke invitations",
+     "requires": [
+      "users.view"
+     ],
+     "hint": "Can only give roles whose permissions they have themselves."
+    },
+    {
+     "key": "users.manage",
+     "label": "Change members’ roles, deactivate and reactivate memberships",
+     "requires": [
+      "users.view"
+     ],
+     "hint": "Never changes passwords or accounts: only the membership in this company."
+    }
+   ]
+  },
+  {
+   "key": "roles",
+   "label": "Roles & permissions",
+   "perms": [
+    {
+     "key": "roles.manage",
+     "label": "Create, edit and delete roles",
+     "requires": [
+      "users.view"
+     ],
+     "hint": "Can only grant permissions they have themselves. The Company Owner role is protected."
+    }
+   ]
+  },
+  {
+   "key": "projects",
+   "label": "Projects",
+   "perms": [
+    {
+     "key": "projects.create",
+     "label": "Create projects",
+     "hint": "The creator gets access to the new project automatically."
+    },
+    {
+     "key": "projects.edit",
+     "label": "Edit project information and phase schedule",
+     "hint": "Name, code, client, status, manager, team, disciplines, description, notes, links, order and phase dates."
+    },
+    {
+     "key": "projects.archive",
+     "label": "Archive and restore projects"
+    },
+    {
+     "key": "projects.delete",
+     "label": "Delete projects"
+    },
+    {
+     "key": "projects.access",
+     "label": "Manage who can access each project",
+     "requires": [
+      "users.view"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "workflows",
+   "label": "Workflows",
+   "perms": [
+    {
+     "key": "workflows.edit",
+     "label": "Edit workflow structure and dependencies",
+     "hint": "Steps, links and decisions of the company workflow draft, and the workflow scope of projects."
+    },
+    {
+     "key": "workflows.layout",
+     "label": "Edit diagram layouts",
+     "hint": "Card positions, zone and lane sizes, routes, bends and anchors (company and project diagrams)."
+    },
+    {
+     "key": "workflows.publish",
+     "label": "Publish the shared company workflow",
+     "requires": [
+      "workflows.edit"
+     ],
+     "hint": "Applies the workflow template to every project of the company."
+    }
+   ]
+  },
+  {
+   "key": "tasks",
+   "label": "Tasks & deliverables",
+   "perms": [
+    {
+     "key": "tasks.create",
+     "label": "Create tasks and deliverables"
+    },
+    {
+     "key": "tasks.edit",
+     "label": "Edit tasks and deliverables",
+     "hint": "Name, notes, links, phase, discipline, deliverable, order."
+    },
+    {
+     "key": "tasks.status",
+     "label": "Change status, progress, dates and priority"
+    },
+    {
+     "key": "tasks.assign",
+     "label": "Change assignees",
+     "hint": "Only active people authorised on the project can be assigned. Includes who covers each workflow role."
+    },
+    {
+     "key": "tasks.delete",
+     "label": "Delete tasks and deliverables"
+    }
+   ]
+  },
+  {
+   "key": "resources",
+   "label": "Resources",
+   "perms": [
+    {
+     "key": "resources.plan",
+     "label": "Plan hours on projects"
+    },
+    {
+     "key": "resources.manage",
+     "label": "Manage people and capacity",
+     "hint": "The people list (assignable resources), their capacity, and the resources meeting."
+    }
+   ]
+  },
+  {
+   "key": "data",
+   "label": "Reports & exports",
+   "perms": [
+    {
+     "key": "data.export",
+     "label": "Export data (JSON)",
+     "hint": "Only the projects this person can access."
+    },
+    {
+     "key": "data.import",
+     "label": "Import data (JSON)",
+     "hint": "Each imported change still needs its own permission."
+    }
+   ]
+  }
+ ],
+ "presets": [
+  {
+   "key": "owner",
+   "name": "Company Owner",
+   "description": "Full control of this company: settings, projects, workflows, users, roles and permissions. Sees every project of the company.",
+   "protected": true,
+   "perms": "*"
+  },
+  {
+   "key": "project_manager",
+   "name": "Project Manager",
+   "description": "Creates projects, manages the projects they can access, edits workflows and layouts, creates and assigns tasks.",
+   "perms": [
+    "users.view",
+    "projects.create",
+    "projects.edit",
+    "projects.archive",
+    "workflows.edit",
+    "workflows.layout",
+    "tasks.create",
+    "tasks.edit",
+    "tasks.status",
+    "tasks.assign",
+    "tasks.delete",
+    "resources.plan",
+    "data.export"
+   ]
+  },
+  {
+   "key": "task_editor",
+   "name": "Task Editor",
+   "description": "Works on every task of the projects they can access: creates, edits and assigns tasks, updates status, dates and priority.",
+   "perms": [
+    "tasks.create",
+    "tasks.edit",
+    "tasks.status",
+    "tasks.assign",
+    "data.export"
+   ]
+  },
+  {
+   "key": "viewer",
+   "name": "Viewer",
+   "description": "Read-only access to the projects they can access: tasks, workflows and dashboards. Manages only their own password and display preferences.",
+   "perms": []
+  }
+ ],
+ "rules": {
+  "_comment": "Which permission a change needs. A value is one key, or a list meaning 'any of these'. 'fields' = changed fields with their own permission; 'other' = any other changed field; 'neutral' = bookkeeping fields that never need a permission on their own. Records of projects and their children also need access to the project(s) involved.",
+  "phases": {
+   "all": "company.settings"
+  },
+  "services": {
+   "all": "company.settings"
+  },
+  "roles": {
+   "all": "company.settings"
+  },
+  "projectTeams": {
+   "all": "company.settings"
+  },
+  "company": {
+   "all": "company.settings"
+  },
+  "branding": {
+   "all": "company.settings"
+  },
+  "defaults": {
+   "all": "company.settings"
+  },
+  "people": {
+   "all": "resources.manage"
+  },
+  "capacityOverrides": {
+   "all": "resources.manage"
+  },
+  "resMeeting": {
+   "all": "resources.manage"
+  },
+  "assignments": {
+   "all": "resources.plan"
+  },
+  "workflowDraft": {
+   "fields": {
+    "layout": "workflows.layout"
+   },
+   "other": "workflows.edit",
+   "delete": "workflows.edit"
+  },
+  "workflow": {
+   "fields": {
+    "layout": "workflows.layout"
+   },
+   "other": "workflows.publish"
+  },
+  "projects": {
+   "create": "projects.create",
+   "delete": "projects.delete",
+   "move": "projects.edit",
+   "fields": {
+    "archived": "projects.archive",
+    "wfScope": "workflows.edit",
+    "wfDecide": "workflows.edit",
+    "wfVersion": "workflows.edit",
+    "wfLayout": "workflows.layout",
+    "wfRoleMap": "tasks.assign"
+   },
+   "neutral": [
+    "updatedAt"
+   ],
+   "other": "projects.edit"
+  },
+  "tasks": {
+   "create": "tasks.create",
+   "delete": "tasks.delete",
+   "move": "tasks.edit",
+   "fields": {
+    "assignedToId": "tasks.assign",
+    "wfConsultant": "tasks.assign",
+    "status": "tasks.status",
+    "priority": "tasks.status",
+    "due": "tasks.status",
+    "start": "tasks.status",
+    "end": "tasks.status",
+    "progress": "tasks.status",
+    "completedAt": "tasks.status",
+    "wfAnswer": "tasks.status",
+    "wfAnswerLog": "tasks.status",
+    "wfReview": "tasks.status",
+    "wfRound": "tasks.status",
+    "wfAttempts": "tasks.status",
+    "wfModeLog": "tasks.status"
+   },
+   "neutral": [
+    "updatedAt"
+   ],
+   "other": "tasks.edit"
+  },
+  "deliverables": {
+   "create": "tasks.create",
+   "delete": "tasks.delete",
+   "move": "tasks.edit",
+   "fields": {
+    "ownerId": "tasks.assign",
+    "status": "tasks.status",
+    "start": "tasks.status",
+    "due": "tasks.status",
+    "checks": "tasks.status",
+    "completedAt": "tasks.status"
+   },
+   "neutral": [
+    "updatedAt"
+   ],
+   "other": "tasks.edit"
+  },
+  "projectPhases": {
+   "create": [
+    "projects.edit",
+    "tasks.edit"
+   ],
+   "delete": "projects.edit",
+   "move": "projects.edit",
+   "fields": {
+    "start": [
+     "projects.edit",
+     "tasks.status"
+    ],
+    "end": [
+     "projects.edit",
+     "tasks.status"
+    ],
+    "status": [
+     "projects.edit",
+     "tasks.status"
+    ]
+   },
+   "other": "projects.edit"
+  }
+ }
+}

@@ -2,7 +2,7 @@
 /* ---------- app identity (fixed: Flowlace), company details and logo, light / dark theme ---------- */
 const APP_NAME='Flowlace';
 const defaultBranding=()=>({appName:APP_NAME}); // kept for backup compatibility; the application name and logo can't be changed
-const defaultCompany=()=>({name:'Alphazeta Group',legalName:'',taxId:'',address:'',phone:'',email:'',website:'',notes:'',logo:null,logoDark:null});
+const defaultCompany=()=>({name:(typeof SY!=='undefined'&&SY.company&&SY.company.name)||'My company',legalName:'',taxId:'',address:'',phone:'',email:'',website:'',notes:'',logo:null,logoDark:null});
 const CO_FIELDS=[['name','Company name','e.g. Alphazeta Group',80],['legalName','Legal / registered name','e.g. Alphazeta Group Pty Ltd',120],['taxId','Business or tax number','e.g. ABN 12 345 678 901',40],['phone','Phone','+61 8 …',40],['email','Email','projects@company.com',120],['website','Website','https://…',160],['address','Address','Street, city, state, postcode, country',240]];
 const okLogo=v=>typeof v==='string'&&/^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,/.test(v)&&v.length<900000;
 function normBrand(o,d){

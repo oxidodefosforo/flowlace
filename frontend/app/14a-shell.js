@@ -26,7 +26,7 @@ const SICON={
   deliv:'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2 12 7 7 12 2 7z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>'};
 const MODS=[['overview','Overview'],['projects','Projects'],['tasks','Tasks'],['resources','Resources'],['favorites','Favorites'],['settings','Settings']];
 const PTAB_L={summary:'Summary',phases:'Phases',deliverables:'Deliverables',tasks:'Tasks',workflow:'Workflow'};
-const STAB_L={phases:'Phases & milestones',defaults:'Project defaults',people:'People',workflow:'Company workflow',brand:'Company & appearance',data:'Data & backup'};
+const STAB_L={phases:'Phases & milestones',defaults:'Project defaults',people:'People',workflow:'Company workflow',brand:'Company & appearance',data:'Workspace & account',users:'Users & Invitations',roles:'Roles & Permissions',platform:'Platform'};
 const kbd=k=>`<kbd>${/Mac/.test(navigator.platform||'')?k.replace('Ctrl+','⌘'):k}</kbd>`;
 
 function sideHTML(){
@@ -62,7 +62,7 @@ function renderShell(){
   const narrow=isNarrow(),shown=narrow?sideDrawer:sideSt.open;
   app.classList.toggle('side-off',!shown);app.classList.toggle('side-drawer',narrow&&sideDrawer);
   app.style.setProperty('--sidew',sideSt.w+'px');
-  side.innerHTML=sideHTML();side.toggleAttribute('inert',!shown);
+  side.innerHTML=sideHTML();side.toggleAttribute('inert',!shown);if(typeof companyBar==='function')companyBar();   /* web: company indicator / switcher */
   top.innerHTML=`${shown&&!narrow?'':`<button class="iconbtn side-open" data-act="side-toggle" aria-label="Show sidebar (Ctrl+\\)" title="Show sidebar · Ctrl+\\" aria-expanded="false">${SICON.side}</button>`}${crumbsHTML()}<span class="spacer"></span><button class="btn sm ghost top-search" data-act="qs-open" title="Search · Ctrl+K">${SICON.search}<span>Search</span></button>`;
 }
 function setSide(open){

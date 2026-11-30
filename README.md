@@ -1,6 +1,6 @@
 # Flowlace Web
 
-Versión web de Flowlace para trabajar con usuarios invitados y permisos por proyecto. Es **independiente** de Flowlace
+Versión web de Flowlace para trabajar con **varias empresas independientes**, cada una con sus usuarios, roles personalizables y permisos por proyecto. Es **independiente** de Flowlace
 Desktop: tiene su propia base de datos, sus usuarios, su configuración y su almacenamiento. No se sincroniza ni se conecta
 con la app de escritorio.
 
@@ -35,11 +35,11 @@ php server/bin/create-master.php --email=tu@correo --name="Juan"
 npm run dev                         # http://localhost:8080
 ```
 
-Pruebas: `npm test` (API) y `npm run test:ui` (navegador). Ver [docs/INSTALL.md](docs/INSTALL.md).
+Pruebas: `npm test` (API y migración, 26 pruebas) y `npm run test:ui` (navegador). Ver [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Documentación
 
 - [docs/INSTALL.md](docs/INSTALL.md): requisitos, ejecución local, crear el Master, SMTP y enlaces, y despliegue en
   Hostinger Premium (qué es público y qué queda fuera de `public_html`).
 - [docs/OPERATIONS.md](docs/OPERATIONS.md): actualizar sin perder datos, backups y restauración.
-- [docs/PERMISSIONS.md](docs/PERMISSIONS.md): modelo Master / Member, qué comprueba el servidor y cómo se verifica.
+- [docs/PERMISSIONS.md](docs/PERMISSIONS.md): empresas, Platform Owner, roles y permisos, códigos para crear empresas, qué comprueba el servidor y cómo se verifica.

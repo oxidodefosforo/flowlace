@@ -17,7 +17,7 @@ const SY = {
   state: 'saved',       // saved | saving | offline | failed | conflict | auth | maintenance
   conn: { state: 'local' },
   error: null, conflicts: null, rejected: null,
-  ws: null, user: null, isAdmin: false, mode: 'web', info: null, access: null,   // access: Set of project ids (null = Master: all)
+  ws: null, user: null, isAdmin: false, mode: 'web', info: null, access: null, perms: null, company: null, team: [],   // access/perms: Sets (null = all)
   pendingRender: false, lastRemote: null, started: false
 };
 const SKEY = (c, id) => c + '\u0001' + id;
@@ -137,8 +137,8 @@ async function flush() {
   if (!canWrite()) { setSaveInd(); bannerSoon(); if (SY.started && SY.state !== 'saving') savePendingFile(); return; }
   SY.dirty = false;
   let { ops, sent } = buildOps();
-  if (!isMaster()) {
-    // what a member may not change is not sent: the confirmed version is put back at once (the server would refuse it)
+  if (!canAll()) {
+    // what this role may not change is not sent: the confirmed version is put back at once (the server would refuse it)
     const denied = ops.filter(o => webDenied(o));
     if (denied.length) {
       // records that exist only because this version adds defaults (e.g. the roles catalogue) wait for the Master
@@ -156,43 +156,57 @@ async function flush() {
   await sendInflight();
 }
 
-/* ----- what a member may change: the same rules as server/src/Perm.php -----
-   The server enforces them on every request; this copy only avoids sending changes that would be refused. */
-const MEMBER_PROJECT_FIELDS = ['status', 'pmId', 'description', 'notes', 'links', 'wfRoleMap'];
-const isMaster = () => !!(SY.user && SY.user.role === 'master');
-const canProj = pid => isMaster() || !!(SY.access && SY.access.has(pid));
+/* ----- what this person may change in this company: the same rules as server/src/Perm.php -----
+   (permissions.json is built into shared.js as FLW_PERMS). The server enforces them on every request; this copy only
+   avoids sending changes that would be refused, and puts them back at once with an explanation. */
+const PERMS = window.FLW_PERMS || { groups: [], rules: {} };
+const PERM_LABEL = Object.fromEntries(PERMS.groups.flatMap(g => g.perms.map(p => [p.key, p.label])));
+const canAll = () => SY.perms === null;                                        // Company Owner / Platform Owner
+const can = k => SY.perms === null || !!(SY.perms && SY.perms.has(k));
+const isMaster = canAll;                                                       // (older name, kept for the copied modules)
+const canProj = pid => SY.access === null || !!(SY.access && SY.access.has(pid));
 function baseData(k) { const b = SY.base.get(k); return b && b.j !== null ? JSON.parse(b.j) : null; }
+function permRequired(coll, type, cur, next) {
+  const r = PERMS.rules[coll], one = v => Array.isArray(v) ? v : [v];
+  if (!r) return [['__never__']];
+  if (r.all) return [one(r.all)];
+  if (type === 'move') return [one(r.move || r.other)];
+  if (type === 'del') return [one(r.delete || r.other)];
+  if (!cur && r.create) return [one(r.create)];
+  const out = new Map(), a = cur || {}, b = next || {}, neutral = r.neutral || [];
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    if (neutral.includes(k) || MS.canon(a[k]) === MS.canon(b[k])) continue;
+    const p = one((r.fields || {})[k] || r.other); out.set(p.join('|'), p);
+  }
+  return [...out.values()];
+}
+/* null when allowed; otherwise {why, perms} */
 function webDenied(o) {
-  if (isMaster()) return null;
+  if (canAll()) return null;
   const cur = baseData(SKEY(o.coll, o.id));
-  if (MS.PROJECT_CHILDREN.includes(o.coll)) {
-    if (cur && !canProj(cur.projectId)) return 'project';
-    if (o.type === 'move') return null;
-    if (o.type === 'del') return cur && o.coll === 'projectPhases' ? 'phase' : null;
-    return o.data && canProj(o.data.projectId) ? null : 'project';
+  const projRec = o.coll === 'projects' || MS.PROJECT_CHILDREN.includes(o.coll);
+  if (projRec) {
+    const curPid = cur ? (o.coll === 'projects' ? o.id : cur.projectId) : null;
+    if (cur && curPid && !canProj(curPid)) return { why: 'project' };
+    if (o.type === 'put' && !(o.coll === 'projects' && !cur)) {
+      const pid = o.coll === 'projects' ? o.id : o.data && o.data.projectId;
+      if (!pid || !canProj(pid)) return { why: 'project' };
+    }
   }
-  if (o.coll === 'projects') {
-    if (!cur) return 'structure';
-    if (!canProj(o.id)) return 'project';
-    if (o.type !== 'put') return 'structure';
-    const d = o.data || {};
-    for (const f of new Set([...Object.keys(cur), ...Object.keys(d)])) if (!MEMBER_PROJECT_FIELDS.includes(f) && MS.canon(cur[f]) !== MS.canon(d[f])) return 'structure';
-    delete o.pos;
-    return null;
-  }
-  return 'config';
+  for (const any of permRequired(o.coll, o.type, cur, o.type === 'put' ? o.data : null)) if (!any.some(can)) return { why: 'perm', perms: any };
+  if (o.coll === 'projects' && o.type === 'put' && cur && !can('projects.edit')) delete o.pos;
+  return null;
 }
 function deniedText(bad) {
-  const w = new Set(bad.map(o => webDenied(o) || 'config'));
-  return w.has('project') ? 'That item belongs to a project you don’t have access to. The change was not saved.'
-    : w.has('phase') ? 'Only the Master can remove a phase from a project. The change was not saved.'
-    : w.has('structure') ? 'Only the Master can create, delete, archive or restructure projects (name, code, client, team, disciplines, workflow scope and diagram layout). The change was not saved.'
-    : 'Only the Master can change company settings, catalogues, people and workflow definitions. The change was not saved.';
+  const d = bad.map(o => webDenied(o)).filter(Boolean);
+  if (d.some(x => x.why === 'project')) return 'That item belongs to a project you don’t have access to. The change was not saved.';
+  const p = d.find(x => x.perms);
+  return `Your role doesn’t allow this${p ? ` (${p.perms.map(k => PERM_LABEL[k] || k).join(' or ')})` : ''}. The change was not saved.`;
 }
-/* After loading: whatever this version of the app adds or tidies up in records a member may not change is taken as
-   it is (not sent, not reported); the Master's next save stores it. */
+/* After loading: whatever this version of the app adds or tidies up in records this person may not change is taken
+   as it is (not sent, not reported); someone allowed to change it stores it with their next save. */
 function memberAdoptLocal() {
-  if (isMaster()) return;
+  if (canAll()) return;
   for (const o of buildOps().ops) {
     if (!webDenied(o)) continue;
     const k = SKEY(o.coll, o.id), b = SY.base.get(k);

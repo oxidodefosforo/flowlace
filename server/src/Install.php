@@ -21,7 +21,14 @@ final class Install
             if (Db::val('SELECT id FROM users WHERE email = ?', [$email])) return ['ok' => false, 'message' => 'A member already uses that email.'];
             Db::q("INSERT INTO users (email, name, role, master_lock, password_hash, active, auth_version, created_at, updated_at) VALUES (?, ?, 'master', 1, ?, 1, 1, ?, ?)",
                 [$email, $name, Auth::hash($password), now_utc(), now_utc()]);
-            Audit::log(Db::lastId(), 'master-created', $email);
+            $uid = Db::lastId();
+            // Platform Owner; also Company Owner of the first company when it has no owner yet (a fresh installation)
+            $cid = (int)Db::val('SELECT MIN(id) FROM companies');
+            if ($cid && !Db::val("SELECT 1 FROM memberships m JOIN company_roles r ON r.id = m.role_id WHERE m.company_id = ? AND r.is_protected = 1", [$cid])) {
+                Db::q("INSERT INTO memberships (user_id, company_id, role_id, status, created_at, updated_at) VALUES (?, ?, ?, 'active', ?, ?)", [$uid, $cid, Roles::ownerRoleId($cid), now_utc(), now_utc()]);
+                Db::q('UPDATE users SET last_company_id = ? WHERE id = ?', [$cid, $uid]);
+            }
+            Audit::log($uid, 'master-created', $email);
             return ['ok' => true];
         });
     }

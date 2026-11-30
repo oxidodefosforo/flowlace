@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const TMP = path.join(__dirname, '.tmp');
+const TMP = path.join(__dirname, '.tmp' + (process.env.FLW_TEST_TAG || ''));
 const PORT = Number(process.env.FLW_TEST_PORT || 8091);
 const BASE = `http://127.0.0.1:${PORT}/`;
 const DB = { host: process.env.FLW_TEST_DB_HOST || '127.0.0.1', name: process.env.FLW_TEST_DB || 'flowlace_test', user: process.env.FLW_TEST_DB_USER || 'flowlace', pass: process.env.FLW_TEST_DB_PASS || 'devpass' };
@@ -21,7 +21,7 @@ function sql(q) { return php(['-r', `require '${PRIV}/src/bootstrap.php'; $r = F
 const sqlRows = q => JSON.parse(sql(q) || '[]');
 
 let server = null;
-async function start() {
+async function start(opts = {}) {
   fs.rmSync(TMP, { recursive: true, force: true });
   fs.mkdirSync(path.join(TMP, 'storage'), { recursive: true });
   fs.writeFileSync(CONFIG, `<?php return [
@@ -33,8 +33,11 @@ async function start() {
   ];`);
   // empty test database
   php(['-r', `require '${PRIV}/src/bootstrap.php'; $p = Flowlace\\Db::pdo(); $p->exec('SET FOREIGN_KEY_CHECKS=0'); foreach ($p->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN) as $t) $p->exec("DROP TABLE \`$t\`");`]);
-  php([path.join(PRIV, 'bin', 'migrate.php')]);
-  php([path.join(PRIV, 'bin', 'create-master.php'), `--email=${MASTER.email}`, `--name=${MASTER.name}`], { FLOWLACE_MASTER_PASSWORD: MASTER.password });
+  if (opts.beforeMigrate) opts.beforeMigrate();
+  else {
+    php([path.join(PRIV, 'bin', 'migrate.php')]);
+    php([path.join(PRIV, 'bin', 'create-master.php'), `--email=${MASTER.email}`, `--name=${MASTER.name}`], { FLOWLACE_MASTER_PASSWORD: MASTER.password });
+  }
   server = spawn('php', ['-S', `127.0.0.1:${PORT}`, '-t', path.join(ROOT, 'dist', 'public_html')], { env: Object.assign({}, process.env, { FLOWLACE_CONFIG: CONFIG }), stdio: ['ignore', 'ignore', 'pipe'] });
   for (let i = 0; i < 50; i++) { try { const r = await fetch(BASE + 'api/index.php?r=health'); if (r.ok) return; } catch (e) { /* not yet */ } await sleep(100); }
   throw new Error('PHP server did not start');
@@ -62,7 +65,7 @@ class Client {
   get(route, query) { return this.req(route, { query }); }
   post(route, body) { return this.req(route, { method: 'POST', body }); }
   login(email, password) { return this.post('login', { email, password }); }
-  async commit(ops) { return this.post('commit', { opId: 'op' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10), ops }); }
+  async commit(ops, extra) { return this.post('commit', Object.assign({ opId: 'op' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10), ops }, extra || {})); }
   async snapshot() { return this.get('snapshot'); }
 }
 
