@@ -1,0 +1,3 @@
+# This folder must stay OUTSIDE public_html. If it was uploaded inside by mistake, refuse every request.
+Require all denied
+Deny from all
